@@ -1,0 +1,23 @@
+name: sync-tvbox-sub
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch config
+        run: |
+          curl -fsSL --retry 3 --retry-delay 5 --max-time 120 'https://tvbox.symon.us.ci/sub.json' -o sub.json.new
+          python3 -c 'import json;json.load(open("sub.json.new"))'
+          mv sub.json.new sub.json
+      - name: Commit if changed
+        run: |
+          git config user.name 'tvbox-sync'
+          git config user.email 'tvbox-sync@users.noreply.github.com'
+          git add sub.json
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "sync $(date -u +%FT%TZ)"; git push; fi
